@@ -49,7 +49,8 @@ function toCanvas(src: Src, sx = 0, sy = 0, sw = src.width, sh = src.height, max
   const c = document.createElement("canvas");
   c.width = Math.max(1, Math.round(sw * k));
   c.height = Math.max(1, Math.round(sh * k));
-  const ctx = c.getContext("2d")!;
+  const ctx = c.getContext("2d");
+  if (!ctx) throw new Error("Canvas unavailable");
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, 0, c.width, c.height);
   ctx.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
@@ -63,9 +64,10 @@ async function run(kind: keyof typeof MODELS, src: Src, sx: number, sy: number, 
   const res = det.detect(c);
   return res.detections
     .filter((d) => d.boundingBox)
-    .map((d) => {
-      const b = d.boundingBox!;
-      return { x: sx + b.originX / k, y: sy + b.originY / k, w: b.width / k, h: b.height / k, score: d.categories[0]?.score ?? 0 };
+    .flatMap((d) => {
+      const b = d.boundingBox;
+      if (!b) return [];
+      return [{ x: sx + b.originX / k, y: sy + b.originY / k, w: b.width / k, h: b.height / k, score: d.categories[0]?.score ?? 0 }];
     });
 }
 
@@ -110,8 +112,9 @@ export async function detectFaces(src: Src): Promise<FaceBox[]> {
 
 /** Keeps the main faces: the biggest one, plus others of similar size (for joint photos). */
 export function mainFaces(faces: FaceBox[], max: number): FaceBox[] {
-  if (!faces.length) return [];
-  const big = faces[0]!.h;
+  const first = faces[0];
+  if (!first) return [];
+  const big = first.h;
   return faces
     .filter((f) => f.h >= big * 0.55)
     .slice(0, max)
@@ -155,15 +158,16 @@ function maskCrown(src: Src, f: FaceBox): number | null {
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
-  const ctx = c.getContext("2d", { willReadFrequently: true })!;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
   ctx.drawImage(src, x0, yTop, w, h, 0, 0, w, h);
   const { data } = ctx.getImageData(0, 0, w, h);
   let transparent = 0;
-  for (let i = 3; i < data.length; i += 4) if (data[i]! < 20) transparent++;
+  for (let i = 3; i < data.length; i += 4) if ((data[i] ?? 0) < 20) transparent++;
   if (transparent < w * 2) return null; // opaque image: no mask to read
   for (let y = 0; y < h; y++) {
     let solid = 0;
-    for (let x = 0; x < w; x++) if (data[(y * w + x) * 4 + 3]! > 128) solid++;
+    for (let x = 0; x < w; x++) if ((data[(y * w + x) * 4 + 3] ?? 0) > 128) solid++;
     if (solid >= w * 0.25) return yTop + y;
   }
   return null;
@@ -188,6 +192,6 @@ export function faceAnalysis(src: Src, faces: FaceBox[]): { crownY: number; cent
     crownY: crown,
     centerX: (left + right) / 2,
     headH: chin - crown,
-    spanW: faces.length > 1 ? right - left + fh * 1.1 : undefined,
+    ...(faces.length > 1 ? { spanW: right - left + fh * 1.1 } : {}),
   };
 }

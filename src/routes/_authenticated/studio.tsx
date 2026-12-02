@@ -13,6 +13,7 @@ import { EnhancePanel } from "@/components/studio/EnhancePanel";
 import { PhotoEditor } from "@/components/studio/PhotoEditor";
 import { PreviewPanel } from "@/components/studio/PreviewPanel";
 import { SizePanel } from "@/components/studio/SizePanel";
+import { WhatsAppRecipient } from "@/components/studio/WhatsAppRecipient";
 import { UploadPanel } from "@/components/studio/UploadPanel";
 import { cn } from "@/lib/utils";
 import { useI18n, type TKey } from "@/lib/i18n";
@@ -52,6 +53,7 @@ const STEPS: { id: string; label: TKey; icon: typeof Upload }[] = [
 function Studio() {
   const { t, n } = useI18n();
   const search = Route.useSearch();
+  const { user } = Route.useRouteContext();
   const [step, setStep] = useState("upload");
   const [editing, setEditing] = useState<string | null>(null);
   const fetchServices = useServerFn(getServiceStatus);
@@ -59,7 +61,9 @@ function Studio() {
   const jobId = useStudio((s) => s.jobId);
   const layout = useLayout();
 
-  useEffect(() => useWhatsApp.getState().load(), []);
+  useEffect(() => {
+    void useWhatsApp.getState().load(user.id).catch(() => toast.error(t("waSaveError")));
+  }, [user.id, t]);
 
   useEffect(() => {
     fetchServices()
@@ -92,7 +96,7 @@ function Studio() {
       setEditing(null);
       setStep("preview");
       window.scrollTo({ top: 0, behavior: "smooth" });
-      if (useWhatsApp.getState().number.trim()) {
+      if (useWhatsApp.getState().savedNumber) {
         toast.success(t("waReady"), {
           duration: 15000,
           action: { label: t("waSend"), onClick: () => document.getElementById("whatsapp-send")?.scrollIntoView({ behavior: "smooth", block: "center" }) },
@@ -134,6 +138,7 @@ function Studio() {
           </Link>
         </nav>
         <main className="min-w-0">
+          <WhatsAppRecipient />
           <BatchBar />
           {step === "upload" && <UploadPanel onEdit={setEditing} />}
           {step === "background" && <BackgroundPanel />}

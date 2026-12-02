@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { LangToggle } from "./LangToggle";
+import { useStudio } from "@/lib/studio/store";
+import { useWhatsApp } from "@/lib/studio/whatsapp";
 import { Logo } from "./Logo";
 
 export function AppHeader() {
@@ -14,7 +16,10 @@ export function AppHeader() {
   async function signOut() {
     await qc.cancelQueries();
     qc.clear();
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut();
+    if (error) return;
+    useStudio.getState().reset();
+    useWhatsApp.getState().reset();
     navigate({ to: "/auth", replace: true });
   }
   const link = "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground";

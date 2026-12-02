@@ -18,3 +18,10 @@
 - [x] WhatsApp number + send A4 PDF on WhatsApp
 - [x] Joint photo from 2 separate photos
 - [x] Auto APK build on GitHub sync + app icons/manifest
+
+- [x] Face detection before background removal and smart portrait crop
+- [x] Joint uploads: separate portraits or already together, fixed landscape size
+- [x] Updated stamp dimensions and mixed-size A4 packing
+- [x] Account-saved WhatsApp recipient across batches
+- [x] Persistent sign-in and automatic studio entry
+- [ ] Automatic WhatsApp delivery — blocked pending WhatsApp Business connection

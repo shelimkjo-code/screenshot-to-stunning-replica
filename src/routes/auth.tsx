@@ -9,6 +9,7 @@ import { LangToggle } from "@/components/app/LangToggle";
 import { Logo } from "@/components/app/Logo";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
+import { restoredUser } from "@/lib/session";
 import { useI18n } from "@/lib/i18n";
 
 type Search = { redirect?: string };
@@ -55,11 +56,11 @@ function AuthPage() {
 
   useEffect(() => {
     const target = () => safeRedirect(search.redirect ?? sessionStorage.getItem("postAuth") ?? undefined);
-    supabase.auth.getUser().then(({ data }) => {
-      if (data.user) navigate({ to: target(), replace: true });
-    });
+    void restoredUser().then((user) => {
+      if (user) void navigate({ to: target(), replace: true });
+    }).catch(() => undefined);
     const { data } = supabase.auth.onAuthStateChange((e, session) => {
-      if (e === "SIGNED_IN" && session) navigate({ to: target(), replace: true });
+      if ((e === "SIGNED_IN" || e === "INITIAL_SESSION" || e === "TOKEN_REFRESHED") && session) navigate({ to: target(), replace: true });
     });
     return () => data.subscription.unsubscribe();
   }, [navigate, search.redirect]);
@@ -75,7 +76,7 @@ function AuthPage() {
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: window.location.origin + "/studio" },
+          options: { emailRedirectTo: window.location.origin + "/auth" },
         });
         if (error) throw error;
         if (!data.session) toast.success(t("checkEmail"));
@@ -87,7 +88,7 @@ function AuthPage() {
         toast.success(t("resetSent"));
       }
     } catch (err) {
-      toast.error((err as Error).message);
+      toast.error((err as Error).message.toLowerCase().includes("invalid login credentials") ? t("loginPasswordHint") : (err as Error).message);
     } finally {
       setBusy(false);
     }
@@ -108,7 +109,7 @@ function AuthPage() {
       <main className="mx-auto flex max-w-md flex-col px-4 pb-16 pt-6">
         <div className="crop-marks rounded-2xl border bg-card p-6 shadow-sheet sm:p-8">
           <h1 className="text-2xl font-bold">{mode === "signup" ? t("signUp") : mode === "forgot" ? t("forgot") : t("signIn")}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("privacyNote")}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("sessionNote")}</p>
 
           {mode !== "forgot" && (
             <div className="mt-6 grid gap-3">

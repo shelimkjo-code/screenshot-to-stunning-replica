@@ -98,7 +98,7 @@ export function computeLayout(input: LayoutInput): LayoutResult {
           y = m;
           rowIdx = 0;
         }
-        const gw = cols * iw + (cols - 1) * g;
+        const gw: number = cols * iw + (cols - 1) * g;
         rowSize = { w: iw, h: ih, cols, x0: (pageW - gw) / 2 };
         col = 0;
       }

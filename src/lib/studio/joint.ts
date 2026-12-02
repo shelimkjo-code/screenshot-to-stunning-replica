@@ -14,7 +14,8 @@ export async function combineJoint(a: File, b: File): Promise<File> {
   const [ia, ib] = await Promise.all([createImageBitmap(a), createImageBitmap(b)]);
   const [fa, fb] = await Promise.all([detectFaces(ia).catch(() => []), detectFaces(ib).catch(() => [])]);
   const c = document.createElement("canvas");
-  const ctx = c.getContext("2d")!;
+  const ctx = c.getContext("2d");
+  if (!ctx) throw new Error("Canvas unavailable");
   ctx.imageSmoothingQuality = "high";
 
   if (fa[0] && fb[0]) {

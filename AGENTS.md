@@ -37,3 +37,8 @@ use the editor.
 - UI text comes from src/lib/i18n.tsx (Bangla default); add every new string in both languages.
 - AI enhance modes (`chatgptRestore` restore + user bg color, `geminiEnhance` fixed identity-preserving prompt) live in src/lib/ai.functions.ts; the built-in cut-out still runs afterwards so framing/cropping keeps working.
 - Android APK is a Capacitor shell built by .github/workflows/main.yml that loads the published URL; the app needs its server, so never ship a static bundle in the APK.
+
+- Detect faces lazily in the browser before making working copies; use face-based framing with mask fallback so clothing does not determine head size.
+- Store per-photo kind in saved edit metadata and use per-item millimetre dimensions throughout preview/export so joint and single photos can share A4 sheets.
+- Save the WhatsApp recipient in the authenticated user's own settings row; never treat a manual share handoff as confirmed message delivery.
+- Restore persisted sessions for client routing without using them as authorization; authenticated server functions and storage/table RLS remain authoritative.

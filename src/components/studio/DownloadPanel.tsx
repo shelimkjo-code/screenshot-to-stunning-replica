@@ -2,8 +2,7 @@ import { MessageCircle, Download, FileArchive, FileImage, FileText, Loader2, Pri
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { sendToWhatsApp, useWhatsApp } from "@/lib/studio/whatsapp";
+import { isValidWaNumber, sendToWhatsApp, useWhatsApp } from "@/lib/studio/whatsapp";
 import { Switch } from "@/components/ui/switch";
 import { useI18n } from "@/lib/i18n";
 import { buildPagePng, buildPdf, buildZip, downloadBlob, photoFileName, printPdf, renderAll } from "@/lib/studio/export";
@@ -57,7 +56,8 @@ export function DownloadPanel() {
   const wa = useWhatsApp();
 
   async function run(kind: "pdf" | "png" | "zip" | "print" | "wa") {
-    if (kind === "wa" && !wa.number.trim()) return void toast.error(t("waNeedNumber"));
+    if (kind === "wa" && !wa.savedNumber) return void toast.error(t("waNeedNumber"));
+    if (kind === "wa" && !isValidWaNumber(wa.savedNumber)) return void toast.error(t("waInvalid"));
     setBusy(kind);
     try {
       const canvases = await renderAll(done, settings);
@@ -65,7 +65,7 @@ export function DownloadPanel() {
       if (kind === "pdf" || kind === "print" || kind === "wa") {
         const pdf = await buildPdf(layout, canvases);
         if (kind === "print") printPdf(pdf);
-        else if (kind === "wa") await sendToWhatsApp(wa.number, new File([pdf], `${name}.pdf`, { type: "application/pdf" }), t("waMessage"), downloadBlob);
+        else if (kind === "wa") await sendToWhatsApp(wa.savedNumber, new File([pdf], `${name}.pdf`, { type: "application/pdf" }), t("waMessage"), downloadBlob);
         else {
           downloadBlob(pdf, `${name}.pdf`);
           if (settings.autoDelete && jobId && !filesDeleted) {
@@ -76,11 +76,12 @@ export function DownloadPanel() {
         }
       } else if (kind === "png") {
         if (layout.pageCount === 1) {
-          downloadBlob(await buildPagePng(layout.pages[0]!, canvases), `${name}.png`);
+          const page = layout.pages[0];
+          if (page) downloadBlob(await buildPagePng(page, canvases), `${name}.png`);
         } else {
           const { default: JSZip } = await import("jszip");
           const zip = new JSZip();
-          for (let i = 0; i < layout.pages.length; i++) zip.file(`${name}_page${i + 1}.png`, await buildPagePng(layout.pages[i]!, canvases));
+          for (const [i, page] of layout.pages.entries()) zip.file(`${name}_page${i + 1}.png`, await buildPagePng(page, canvases));
           downloadBlob(await zip.generateAsync({ type: "blob" }), `${name}_pages.zip`);
         }
       } else {
@@ -105,13 +106,10 @@ export function DownloadPanel() {
           <Button variant="outline" size="lg" disabled={disabled} onClick={() => run("png")}>{icon("png", FileImage)}{t("downloadPng")}</Button>
           <Button variant="outline" size="lg" disabled={disabled} onClick={() => run("zip")}>{icon("zip", FileArchive)}{t("downloadZip")}</Button>
         </div>
-        <div id="whatsapp-send" className="grid gap-2 rounded-xl border p-3">
-          <label className="text-sm font-semibold" htmlFor="wa-number">{t("waNumber")}</label>
-          <div className="flex gap-2">
-            <Input id="wa-number" type="tel" inputMode="tel" placeholder="01XXXXXXXXX" value={wa.number} onChange={(e) => wa.setNumber(e.target.value)} />
-            <Button variant="success" disabled={disabled} onClick={() => run("wa")}>{icon("wa", MessageCircle)}{t("waSend")}</Button>
-          </div>
-          <span className="text-xs text-muted-foreground">{t("waNumberHint")}</span>
+        <div id="whatsapp-send" className="grid gap-2 border-t pt-3">
+          {wa.savedNumber && <p className="text-sm font-semibold">{t("waNumber")}: +{wa.savedNumber}</p>}
+          <Button variant="success" disabled={disabled || !wa.savedNumber} onClick={() => run("wa")}>{icon("wa", MessageCircle)}{t("waSend")}</Button>
+          <p className="text-xs text-muted-foreground">{t("waManual")}</p>
         </div>
         <label className="flex items-start gap-3 rounded-xl border p-3">
           <Switch

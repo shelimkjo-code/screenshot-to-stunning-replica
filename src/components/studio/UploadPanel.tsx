@@ -28,7 +28,9 @@ export function UploadPanel({ onEdit }: { onEdit: (id: string) => void }) {
       return;
     }
     try {
-      addFiles([await combineJoint(files[0]!, files[1]!)], "joint");
+      const [first, second] = files;
+      if (!first || !second) return;
+      addFiles([await combineJoint(first, second)], "joint");
       toast.success(t("jointAdded"));
     } catch (e) {
       toast.error((e as Error).message);

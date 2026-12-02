@@ -1,5 +1,7 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Crop, Layers, Printer, ShieldCheck, Sparkles, Wand2 } from "lucide-react";
+import { useEffect } from "react";
+import { restoredUser } from "@/lib/session";
 import heroImg from "@/assets/studio-hero.jpg";
 import { Button } from "@/components/ui/button";
 import { LangToggle } from "@/components/app/LangToggle";
@@ -22,11 +24,19 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const { t, lang } = useI18n();
+  const navigate = useNavigate();
+  useEffect(() => {
+    let active = true;
+    void restoredUser().then((user) => {
+      if (active && user) void navigate({ to: "/studio", replace: true });
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [navigate]);
   const features = [
     { icon: Layers, bn: "একসাথে ১০০+ ছবি", en: "100+ photos per batch" },
     { icon: Wand2, bn: "AI ব্যাকগ্রাউন্ড রিমুভ", en: "AI background removal" },
     { icon: Sparkles, bn: "ন্যাচারাল ফেস এনহ্যান্সমেন্ট", en: "Natural face enhancement" },
-    { icon: Crop, bn: "৪×৫ ও ২.৫×৩.৫ সেমি নিখুঁত মাপ", en: "Exact 4×5 & 2.5×3.5 cm" },
+    { icon: Crop, bn: "৪×৫ ও ২×২.৫ সেমি নিখুঁত মাপ", en: "Exact 4×5 & 2×2.5 cm" },
     { icon: Printer, bn: "A4 PDF, ৩০০ DPI", en: "A4 PDF at 300 DPI" },
     { icon: ShieldCheck, bn: "গোপন ও নিরাপদ স্টোরেজ", en: "Private, secure storage" },
   ];
@@ -39,7 +49,7 @@ function Index() {
       <main className="mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-6 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:pt-12">
         <section className="animate-rise">
           <p className="mb-4 inline-flex items-center gap-2 rounded-full border bg-card px-3 py-1 font-mono text-xs text-muted-foreground">
-            40 × 50 mm · 25 × 35 mm · A4 · 300 DPI
+            40 × 50 mm · 20 × 25 mm · A4 · 300 DPI
           </p>
           <h1 className="text-4xl font-extrabold leading-[1.1] text-foreground sm:text-5xl">
             {lang === "bn" ? (
