@@ -26,8 +26,8 @@ export function AppHeader() {
   return (
     <header className="sticky top-0 z-30 border-b bg-card/90 backdrop-blur">
       <div className="mx-auto flex max-w-[1400px] items-center gap-2 px-3 py-2.5 sm:px-5">
-        <Link to="/studio" className="mr-2 shrink-0"><Logo /></Link>
-        <nav className="ml-auto flex items-center gap-1">
+        <Link to="/studio" className="mr-1 min-w-0 flex-1"><Logo /></Link>
+        <nav className="ml-auto flex shrink-0 items-center gap-0 sm:gap-1">
           <Link to="/studio" className={link} activeProps={{ className: "bg-secondary text-foreground" }}>
             <ScanFace className="size-4" /><span className="hidden sm:inline">{t("studio")}</span>
           </Link>
