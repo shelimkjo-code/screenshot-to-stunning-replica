@@ -1,5 +1,4 @@
 import {
-  analyzeSubject,
   JOINT_FRAME,
   loadBitmap,
   makeCanvas,
@@ -34,9 +33,15 @@ export function prepare(p: PhotoItem): Promise<Prepared> | null {
     const source = rotateSource(bmp, p.edits.rotation);
     let analysis: SubjectAnalysis | null = null;
     if (p.cutout) {
-      // Face detection gives the same head size for every person (saree, hijab, cap...); the mask is the fallback.
-      const faces = mainFaces(await detectFaces(source).catch(() => []), p.kind === "joint" ? 2 : 1);
-      analysis = faceAnalysis(source, faces) ?? analyzeSubject(source);
+      // Detect on the intact portrait: matting can damage the very face needed for framing.
+      const intactBlob = p.enhanced ?? p.work;
+      const intact = intactBlob ? rotateSource(await loadBitmap(intactBlob), p.edits.rotation) : source;
+      const detected = mainFaces(await detectFaces(intact).catch(() => []), p.kind === "joint" ? 2 : 1);
+      const faces = detected.map((f) => ({ ...f, x: f.x * source.width / intact.width, y: f.y * source.height / intact.height,
+        w: f.w * source.width / intact.width, h: f.h * source.height / intact.height }));
+      // Unknown face geometry must not be guessed from clothing or stray mask fragments.
+      // Keep the existing portrait composition instead of enlarging an arbitrary fragment.
+      analysis = faceAnalysis(source, faces);
     }
     return { source, analysis };
   })();

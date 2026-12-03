@@ -206,8 +206,9 @@ export interface FrameSpec {
   /** Space above the crown as a fraction of the photo height. */
   crownFrac: number;
 }
-export const PASSPORT_FRAME: FrameSpec = { headFrac: 0.56, crownFrac: 0.1 };
-export const STAMP_FRAME: FrameSpec = { headFrac: 0.53, crownFrac: 0.1 };
+// Studio framing target, not a universal passport-authority specification.
+export const PASSPORT_FRAME: FrameSpec = { headFrac: 0.67, crownFrac: 0.08 };
+export const STAMP_FRAME: FrameSpec = { headFrac: 0.67, crownFrac: 0.08 };
 export const JOINT_FRAME: FrameSpec = { headFrac: 0.5, crownFrac: 0.12 };
 
 export interface RenderOptions {

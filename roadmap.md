@@ -1,5 +1,9 @@
 # Roadmap — AI Passport & Stamp Photo Studio
 
+- [x] Improve distant-face detection and consistent head framing
+- [x] Remove detached background fragments while preserving portrait edges
+- [x] Verify crop, cut-out and A4 output with regression tests and browser checks
+
 - [x] Design system (blue/white, Bangla-first fonts)
 - [x] Auth (email/password, Google, Lovable) + protected studio
 - [x] Upload + batch processing queue (per-photo + total progress, retry failed)

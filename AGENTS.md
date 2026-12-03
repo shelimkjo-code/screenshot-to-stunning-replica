@@ -38,7 +38,8 @@ use the editor.
 - AI enhance modes (`chatgptRestore` restore + user bg color, `geminiEnhance` fixed identity-preserving prompt) live in src/lib/ai.functions.ts; the built-in cut-out still runs afterwards so framing/cropping keeps working.
 - Android APK is a Capacitor shell built by .github/workflows/main.yml that loads the published URL; the app needs its server, so never ship a static bundle in the APK.
 
-- Detect faces lazily in the browser before making working copies; use face-based framing with mask fallback so clothing does not determine head size.
+- Detect faces lazily on intact portraits with overlapping original-pixel tiles for distant faces before working-copy crops; map intact coordinates onto cutouts and preserve composition when no face is found, because silhouette guesses can enlarge clothing or mask fragments.
+- Clean local portrait masks by removing small detached components and retaining soft connected edges; this reduces background debris without eroding the entire hair/subject outline.
 - Store per-photo kind in saved edit metadata and use per-item millimetre dimensions throughout preview/export so joint and single photos can share A4 sheets.
 - Save the WhatsApp recipient in the authenticated user's own settings row; never treat a manual share handoff as confirmed message delivery.
 - Restore persisted sessions for client routing without using them as authorization; authenticated server functions and storage/table RLS remain authoritative.

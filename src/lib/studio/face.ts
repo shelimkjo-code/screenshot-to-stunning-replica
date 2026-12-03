@@ -86,36 +86,58 @@ function dedupe(boxes: FaceBox[]): FaceBox[] {
   return out;
 }
 
-/**
- * Finds faces, biggest first. Tries the whole picture, then the upper part
- * (full-body photos have small faces), with both detector models.
- */
+/** Overlapping tiles preserve small faces that disappear in a whole-image scan. */
+export function faceScanRegions(width: number, height: number): Rect[] {
+  if (width <= 0 || height <= 0) return [];
+  const edge = Math.min(width, height) * 0.25;
+  const regions: Rect[] = [];
+  for (let y = 0; y < height; y += edge * 0.7) {
+    for (let x = 0; x < width; x += edge * 0.7) {
+      const region = { x: Math.max(0, Math.min(x, width - edge)), y: Math.max(0, Math.min(y, height - edge)), w: edge, h: edge };
+      if (!regions.some((r) => r.x === region.x && r.y === region.y)) regions.push(region);
+    }
+  }
+  return regions;
+}
+
+/** Finds faces in the original pixels, using overlapping zoomed scans for distant portraits. */
 export async function detectFaces(src: Src): Promise<FaceBox[]> {
   const W = src.width;
   const H = src.height;
+  if (W <= 0 || H <= 0) return [];
   const passes: [keyof typeof MODELS, number, number, number, number][] = [
     ["full", 0, 0, W, H],
     ["short", 0, 0, W, H],
     ["full", 0, 0, W, Math.min(H, W * 1.1)],
     ["short", W * 0.15, 0, W * 0.7, Math.min(H * 0.5, W * 0.7)],
   ];
+  let found: FaceBox[] = [];
   for (const [kind, sx, sy, sw, sh] of passes) {
     try {
-      const found = dedupe(await run(kind, src, sx, sy, sw, sh)).filter((b) => b.w > W * 0.02);
-      if (found.length) return found;
+      found = dedupe([...found, ...await run(kind, src, sx, sy, sw, sh)]);
+      // A large confident portrait needs no extra scans; tiny faces do.
+      if (found.some((f) => f.w >= W * 0.12 && f.score >= 0.8)) return found;
     } catch (e) {
       console.warn("Face detection pass failed", e);
     }
   }
-  return [];
+  for (const r of faceScanRegions(W, H)) {
+    try {
+      found = dedupe([...found, ...await run("short", src, r.x, r.y, r.w, r.h)]);
+    } catch (e) {
+      console.warn("Face tile skipped", e);
+    }
+  }
+  return found.filter((f) => f.w >= 6 && f.h >= 6 && f.x >= 0 && f.y >= 0 && f.x + f.w <= W && f.y + f.h <= H);
 }
 
 /** Keeps the main faces: the biggest one, plus others of similar size (for joint photos). */
 export function mainFaces(faces: FaceBox[], max: number): FaceBox[] {
-  const first = faces[0];
+  const sorted = [...faces].sort((a, b) => b.w * b.h - a.w * a.h);
+  const first = sorted[0];
   if (!first) return [];
   const big = first.h;
-  return faces
+  return sorted
     .filter((f) => f.h >= big * 0.55)
     .slice(0, max)
     .sort((a, b) => a.x - b.x);
