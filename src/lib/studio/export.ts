@@ -63,7 +63,24 @@ export function photoFileName(p: PhotoItem, s: Settings, index: number) {
   return `${String(index).padStart(3, "0")}_${base}_${photoSize(p, s).widthMm}x${photoSize(p, s).heightMm}mm_300dpi.jpg`;
 }
 
-export function downloadBlob(blob: Blob, name: string) {
+export async function downloadBlob(blob: Blob, name: string) {
+  const mimeType = blob.type || (name.endsWith(".pdf") ? "application/pdf" : name.endsWith(".png") ? "image/png" : "application/octet-stream");
+  const file = new File([blob], name, { type: mimeType });
+
+  // Android APK এবং মোবাইল ব্রাউজারে সিস্টেম সেভ ডায়ালগ ওপেন করবে
+  if (typeof navigator !== "undefined" && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({
+        files: [file],
+        title: name,
+      });
+      return;
+    } catch (err: any) {
+      if (err?.name === "AbortError") return;
+    }
+  }
+
+  // কম্পিউটার ব্রাউজারের সাধারণ ডাউনলোড
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
