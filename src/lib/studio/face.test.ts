@@ -26,9 +26,15 @@ describe("smart crop", () => {
   it("chooses the main person even when tile results arrive out of order", () => {
     expect(mainFaces([{ ...face, w: 10, h: 10 }, face], 1)).toEqual([face]);
   });
-  it("uses a consistent 67 percent studio head-height target for single portraits", () => {
-    expect(PASSPORT_FRAME.headFrac).toBe(0.67);
-    expect(STAMP_FRAME.headFrac).toBe(0.67);
+  it("leaves space below the chin for shoulders in passport and stamp portraits", () => {
+    expect(PASSPORT_FRAME.headFrac).toBe(0.52);
+    expect(STAMP_FRAME.headFrac).toBe(0.52);
     expect(PASSPORT_FRAME.crownFrac).toBe(0.08);
+    const shoulderY = face.y + face.h * 1.7;
+    const crownY = face.y - face.h * 0.5;
+    const headH = face.h * 1.42;
+    for (const frame of [PASSPORT_FRAME, STAMP_FRAME]) {
+      expect(frame.crownFrac + (shoulderY - crownY) * frame.headFrac / headH).toBeLessThan(1);
+    }
   });
 });

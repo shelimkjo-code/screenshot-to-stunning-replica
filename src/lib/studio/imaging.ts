@@ -207,8 +207,8 @@ export interface FrameSpec {
   crownFrac: number;
 }
 // Studio framing target, not a universal passport-authority specification.
-export const PASSPORT_FRAME: FrameSpec = { headFrac: 0.67, crownFrac: 0.08 };
-export const STAMP_FRAME: FrameSpec = { headFrac: 0.67, crownFrac: 0.08 };
+export const PASSPORT_FRAME: FrameSpec = { headFrac: 0.52, crownFrac: 0.08 };
+export const STAMP_FRAME: FrameSpec = { headFrac: 0.52, crownFrac: 0.08 };
 export const JOINT_FRAME: FrameSpec = { headFrac: 0.5, crownFrac: 0.12 };
 
 export interface RenderOptions {

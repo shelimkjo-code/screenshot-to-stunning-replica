@@ -135,6 +135,8 @@ const en = {
   jointNeedTwo: "Please pick exactly 2 photos.",
   // download
   downloadPdf: "Download A4 PDF",
+  downloadPsd: "Download A4 Photoshop (.psd)",
+  shareFormat: "File format",
   downloadPng: "Download A4 PNG",
   downloadZip: "Download all photos (ZIP)",
   downloadOne: "Download",
@@ -316,6 +318,8 @@ const bn: Record<TKey, string> = {
   jointHint: "আলাদা দুটি ছবি বাছুন — দুজনকে পাশাপাশি এক ফ্রেমে বসানো হবে।",
   jointNeedTwo: "ঠিক ২টি ছবি বাছুন।",
   downloadPdf: "A4 PDF ডাউনলোড",
+  downloadPsd: "A4 Photoshop (.psd) ডাউনলোড",
+  shareFormat: "ফাইলের ধরন",
   downloadPng: "A4 PNG ডাউনলোড",
   downloadZip: "সব ছবি ডাউনলোড (ZIP)",
   downloadOne: "ডাউনলোড",

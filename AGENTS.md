@@ -44,3 +44,4 @@ use the editor.
 - Save the WhatsApp recipient in the authenticated user's own settings row; never treat a manual share handoff as confirmed message delivery.
 - Restore persisted sessions for client routing without using them as authorization; authenticated server functions and storage/table RLS remain authoritative.
 - Prepare WhatsApp attachments through file-share.ts, then share on a fresh user tap; the APK workflow installs Capacitor Filesystem/Share so private cached files reach Android's chooser without text-only fallback.
+- Generate Photoshop sheets client-side through psd.ts with ag-psd, one raster layer per copy and one PSD per A4 page (ZIP for multiple pages), preserving the millimetre layout and DPI metadata for editable print files.
