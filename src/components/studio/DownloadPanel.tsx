@@ -2,7 +2,9 @@ import { MessageCircle, Download, FileArchive, FileImage, FileText, Loader2, Pri
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { isValidWaNumber, sendToWhatsApp, useWhatsApp } from "@/lib/studio/whatsapp";
+import { isValidWaNumber, prepareWhatsAppShare, useWhatsApp } from "@/lib/studio/whatsapp";
+import { FileShareError, type ShareOutcome } from "@/lib/studio/file-share";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { useI18n } from "@/lib/i18n";
 import { buildPagePng, buildPdf, buildZip, downloadBlob, photoFileName, printPdf, renderAll } from "@/lib/studio/export";
@@ -51,9 +53,29 @@ export function DownloadPanel() {
   const done = useDonePhotos();
   const layout = useLayout();
   const [busy, setBusy] = useState<string | null>(null);
+  const [shareReady, setShareReady] = useState<{ name: string; number: string; send: () => Promise<ShareOutcome> } | null>(null);
   const disabled = !done.length || layout.pageCount === 0 || busy !== null;
 
   const wa = useWhatsApp();
+
+  function shareError(error: unknown) {
+    toast.error(error instanceof FileShareError
+      ? t(error.reason === "update-apk" ? "waUpdateApk" : "waShareUnsupported")
+      : t("waShareFailed"));
+  }
+
+  async function sharePrepared() {
+    if (!shareReady || busy !== null) return;
+    setBusy("wa");
+    try {
+      const result = await shareReady.send();
+      if (result === "handoff") setShareReady(null);
+    } catch (error) {
+      shareError(error);
+    } finally {
+      setBusy(null);
+    }
+  }
 
   async function run(kind: "pdf" | "png" | "zip" | "print" | "wa") {
     if (kind === "wa" && !wa.savedNumber) return void toast.error(t("waNeedNumber"));
@@ -65,7 +87,11 @@ export function DownloadPanel() {
       if (kind === "pdf" || kind === "print" || kind === "wa") {
         const pdf = await buildPdf(layout, canvases);
         if (kind === "print") printPdf(pdf);
-        else if (kind === "wa") await sendToWhatsApp(wa.savedNumber, new File([pdf], `${name}.pdf`, { type: "application/pdf" }), t("waMessage"), downloadBlob);
+        else if (kind === "wa") {
+          const file = new File([pdf], `${name}.pdf`, { type: "application/pdf" });
+          const send = await prepareWhatsAppShare(wa.savedNumber, file, t("waMessage"));
+          setShareReady({ name: file.name, number: wa.savedNumber, send });
+        }
         else {
           downloadBlob(pdf, `${name}.pdf`);
           if (settings.autoDelete && jobId && !filesDeleted) {
@@ -89,7 +115,8 @@ export function DownloadPanel() {
       }
     } catch (e) {
       console.error(e);
-      toast.error((e as Error).message);
+      if (kind === "wa") shareError(e);
+      else toast.error((e as Error).message);
     } finally {
       setBusy(null);
     }
@@ -132,6 +159,16 @@ export function DownloadPanel() {
           </div>
         )}
       </div>
+      <Dialog open={shareReady !== null} onOpenChange={(open) => { if (!open && busy === null) setShareReady(null); }}>
+        <DialogContent>
+          <DialogTitle>{t("waFileReady")}</DialogTitle>
+          <DialogDescription className="break-all">{shareReady?.name}</DialogDescription>
+          <p className="text-sm">{t("waNumber")}: +{shareReady?.number}</p>
+          <Button variant="success" disabled={busy !== null} onClick={sharePrepared}>
+            {icon("wa", MessageCircle)}{t("waShareFile")}
+          </Button>
+        </DialogContent>
+      </Dialog>
     </Panel>
   );
 }

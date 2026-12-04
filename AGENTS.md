@@ -43,3 +43,4 @@ use the editor.
 - Store per-photo kind in saved edit metadata and use per-item millimetre dimensions throughout preview/export so joint and single photos can share A4 sheets.
 - Save the WhatsApp recipient in the authenticated user's own settings row; never treat a manual share handoff as confirmed message delivery.
 - Restore persisted sessions for client routing without using them as authorization; authenticated server functions and storage/table RLS remain authoritative.
+- Prepare WhatsApp attachments through file-share.ts, then share on a fresh user tap; the APK workflow installs Capacitor Filesystem/Share so private cached files reach Android's chooser without text-only fallback.

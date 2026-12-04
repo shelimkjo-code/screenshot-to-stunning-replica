@@ -1,5 +1,7 @@
 # Roadmap — AI Passport & Stamp Photo Studio
 
+- [x] Native Android file sharing for WhatsApp with APK plugins and regression tests (device verification requires installing the new APK)
+
 - [x] Improve distant-face detection and consistent head framing
 - [x] Remove detached background fragments while preserving portrait edges
 - [x] Verify crop, cut-out and A4 output with regression tests and browser checks

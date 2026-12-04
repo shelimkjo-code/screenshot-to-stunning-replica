@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { supabase } from "@/integrations/supabase/client";
+import { prepareFileShare } from "./file-share";
 
 interface WhatsAppState {
   number: string;
@@ -59,22 +60,8 @@ export function isValidWaNumber(raw: string): boolean {
   return /^[1-9]\d{7,14}$/.test(d);
 }
 
-/** Manual handoff only: the user must select WhatsApp and the recipient, or attach the downloaded PDF. */
-export async function sendToWhatsApp(number: string, file: File, message: string, download: (b: Blob, n: string) => void) {
+/** File handoff only. Never fall back to a text-only wa.me link or claim delivery. */
+export async function prepareWhatsAppShare(number: string, file: File, message: string) {
   if (!isValidWaNumber(number)) throw new Error("Invalid WhatsApp number");
-  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
-  if (nav.canShare?.({ files: [file] })) {
-    try {
-      await nav.share({ files: [file], text: `${message}\n+${normalizeWaNumber(number)}` });
-      return;
-    } catch (e) {
-      if ((e as Error).name === "AbortError") return;
-    }
-  }
-  download(file, file.name);
-  const a = document.createElement("a");
-  a.href = `https://wa.me/${normalizeWaNumber(number)}?text=${encodeURIComponent(message)}`;
-  a.target = "_blank";
-  a.rel = "noopener noreferrer";
-  a.click();
+  return prepareFileShare(file, `${message}\n+${normalizeWaNumber(number)}`);
 }

@@ -33,7 +33,7 @@ jobs:
           mkdir -p /tmp/apk && cp capacitor.config.json /tmp/apk/ && cp -r android-shell /tmp/apk/
           cd /tmp/apk
           npm init -y >/dev/null
-          npm install --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/assets@3
+          npm install --no-audit --no-fund @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/assets@3 @capacitor/filesystem@7 @capacitor/share@7
           npx cap add android
           mkdir -p assets && cp "$GITHUB_WORKSPACE/public/icon-512.png" assets/icon.png
           npx capacitor-assets generate --android --iconBackgroundColor '#2f6fc9' || true
