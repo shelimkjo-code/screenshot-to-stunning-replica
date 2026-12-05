@@ -6,6 +6,9 @@ import { isValidWaNumber, prepareWhatsAppShare, useWhatsApp } from "@/lib/studio
 import { FileShareError, type ShareOutcome } from "@/lib/studio/file-share";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { buildPsdFile } from "@/lib/studio/psd";
+import { prepareFileShare } from "@/lib/studio/file-share";
 import { useI18n } from "@/lib/i18n";
 import { buildPagePng, buildPdf, buildZip, downloadBlob, photoFileName, printPdf, renderAll } from "@/lib/studio/export";
 import { jpegWithDpi } from "@/lib/studio/imaging";
@@ -53,6 +56,7 @@ export function DownloadPanel() {
   const done = useDonePhotos();
   const layout = useLayout();
   const [busy, setBusy] = useState<string | null>(null);
+  const [shareFormat, setShareFormat] = useState<"pdf" | "psd">("pdf");
   const [shareReady, setShareReady] = useState<{ name: string; number: string; send: () => Promise<ShareOutcome> } | null>(null);
   const disabled = !done.length || layout.pageCount === 0 || busy !== null;
 
@@ -77,14 +81,28 @@ export function DownloadPanel() {
     }
   }
 
-  async function run(kind: "pdf" | "png" | "zip" | "print" | "wa") {
+  async function run(kind: "pdf" | "psd" | "png" | "zip" | "print" | "wa") {
     if (kind === "wa" && !wa.savedNumber) return void toast.error(t("waNeedNumber"));
     if (kind === "wa" && !isValidWaNumber(wa.savedNumber)) return void toast.error(t("waInvalid"));
     setBusy(kind);
     try {
       const canvases = await renderAll(done, settings);
       const name = `${settings.sizePreset}_A4_${stamp()}`;
-      if (kind === "pdf" || kind === "print" || kind === "wa") {
+      if (kind === "psd" || (kind === "wa" && shareFormat === "psd")) {
+        const file = await buildPsdFile(layout, canvases, name);
+        if (kind === "wa") {
+          const send = await prepareWhatsAppShare(wa.savedNumber, file, t("waMessage"));
+          setShareReady({ name: file.name, number: wa.savedNumber, send });
+        } else {
+          const { Capacitor } = await import("@capacitor/core");
+          if (Capacitor.isNativePlatform()) {
+            const send = await prepareFileShare(file, "");
+            setShareReady({ name: file.name, number: "", send });
+          } else {
+            await downloadBlob(file, file.name);
+          }
+        }
+      } else if (kind === "pdf" || kind === "print" || kind === "wa") {
         const pdf = await buildPdf(layout, canvases);
         if (kind === "print") printPdf(pdf);
         else if (kind === "wa") {
@@ -115,7 +133,7 @@ export function DownloadPanel() {
       }
     } catch (e) {
       console.error(e);
-      if (kind === "wa") shareError(e);
+      if (kind === "wa" || e instanceof FileShareError) shareError(e);
       else toast.error((e as Error).message);
     } finally {
       setBusy(null);
@@ -132,9 +150,17 @@ export function DownloadPanel() {
           <Button variant="success" size="xl" disabled={disabled} onClick={() => run("print")}>{icon("print", Printer)}{t("print")}</Button>
           <Button variant="outline" size="lg" disabled={disabled} onClick={() => run("png")}>{icon("png", FileImage)}{t("downloadPng")}</Button>
           <Button variant="outline" size="lg" disabled={disabled} onClick={() => run("zip")}>{icon("zip", FileArchive)}{t("downloadZip")}</Button>
+          <Button className="sm:col-span-2 whitespace-normal" variant="outline" size="lg" disabled={disabled} onClick={() => run("psd")}>{icon("psd", FileImage)}{busy === "psd" ? t("preparing") : t("downloadPsd")}</Button>
         </div>
         <div id="whatsapp-send" className="grid gap-2 border-t pt-3">
           {wa.savedNumber && <p className="text-sm font-semibold">{t("waNumber")}: +{wa.savedNumber}</p>}
+          <Select value={shareFormat} onValueChange={(value) => { if (value === "pdf" || value === "psd") setShareFormat(value); }} disabled={busy !== null}>
+            <SelectTrigger aria-label={t("shareFormat")}><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="pdf">PDF</SelectItem>
+              <SelectItem value="psd">Photoshop (.psd)</SelectItem>
+            </SelectContent>
+          </Select>
           <Button variant="success" disabled={disabled || !wa.savedNumber} onClick={() => run("wa")}>{icon("wa", MessageCircle)}{t("waSend")}</Button>
           <p className="text-xs text-muted-foreground">{t("waManual")}</p>
         </div>
@@ -163,7 +189,7 @@ export function DownloadPanel() {
         <DialogContent>
           <DialogTitle>{t("waFileReady")}</DialogTitle>
           <DialogDescription className="break-all">{shareReady?.name}</DialogDescription>
-          <p className="text-sm">{t("waNumber")}: +{shareReady?.number}</p>
+          {shareReady?.number && <p className="text-sm">{t("waNumber")}: +{shareReady.number}</p>}
           <Button variant="success" disabled={busy !== null} onClick={sharePrepared}>
             {icon("wa", MessageCircle)}{t("waShareFile")}
           </Button>

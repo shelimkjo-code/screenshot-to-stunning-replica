@@ -1,7 +1,7 @@
 # Roadmap — AI Passport & Stamp Photo Studio
 
-- [ ] Shoulder-visible portrait framing and regression checks
-- [ ] Layered A4 Photoshop download and PDF/PSD WhatsApp selection
+- [x] Shoulder-visible portrait framing and regression checks
+- [x] Layered A4 Photoshop download and PDF/PSD WhatsApp selection (browser download and attachment verified; physical Android/WhatsApp delivery needs device testing)
 
 - [x] Native Android file sharing for WhatsApp with APK plugins and regression tests (device verification requires installing the new APK)
 
