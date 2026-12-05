@@ -103,6 +103,7 @@ export async function renderBefore(p: PhotoItem, s: Settings, dpi = 300): Promis
     mode: "off",
     frame: frameFor(s, p),
     adjust: false,
+    shoulderSource: source,
   });
 }
 

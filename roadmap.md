@@ -1,5 +1,7 @@
 # Roadmap — AI Passport & Stamp Photo Studio
 
+- [x] Reduce one-sided shoulder gaps automatically with bounded fitting (28 regression tests passed; saved portrait, PDF and PSD checked in the signed-in browser)
+
 - [x] Shoulder-visible portrait framing and regression checks
 - [x] Layered A4 Photoshop download and PDF/PSD WhatsApp selection (browser download and attachment verified; physical Android/WhatsApp delivery needs device testing)
 

@@ -1,4 +1,5 @@
 /** Browser-side image work: framing, adjustments and exact-size rendering. */
+import { fitShoulders } from "./shoulder-fit";
 export type Rotation = 0 | 90 | 180 | 270;
 export type EnhanceMode = "off" | "natural" | "standard" | "hq" | "chatgpt" | "gemini";
 
@@ -221,6 +222,22 @@ export interface RenderOptions {
   mode: EnhanceMode;
   frame: FrameSpec;
   adjust: boolean; // false renders the untouched "before" view
+  /** Same cut-out for both before and after so comparison framing stays aligned. */
+  shoulderSource?: CanvasImageSource & { width: number; height: number };
+}
+
+const shoulderMasks = new WeakMap<object, { pixels: Uint8ClampedArray; width: number; height: number }>();
+
+function shoulderMask(source: CanvasImageSource & { width: number; height: number }) {
+  const cached = shoulderMasks.get(source);
+  if (cached) return cached;
+  const ratio = Math.min(1, 512 / Math.max(source.width, source.height));
+  const canvas = makeCanvas(source.width * ratio, source.height * ratio);
+  const ctx = ctx2d(canvas);
+  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+  const mask = { pixels: ctx.getImageData(0, 0, canvas.width, canvas.height).data, width: canvas.width, height: canvas.height };
+  shoulderMasks.set(source, mask);
+  return mask;
 }
 
 export function renderPhoto(o: RenderOptions): HTMLCanvasElement {
@@ -243,6 +260,17 @@ export function renderPhoto(o: RenderOptions): HTMLCanvasElement {
     ay = o.analysis.crownY;
     dx = o.outW / 2;
     dy = o.frame.crownFrac * o.outH;
+    if (!o.analysis.spanW && o.edits.zoom === 1 && o.edits.offsetX === 0 && o.edits.offsetY === 0 && o.edits.tilt === 0) {
+      const mask = shoulderMask(o.shoulderSource ?? o.source);
+      const ratioX = mask.width / sw;
+      const ratioY = mask.height / sh;
+      const fit = fitShoulders(mask.pixels, mask.width, mask.height, {
+        width: o.outW * ratioX, height: o.outH * ratioY, scale: k,
+        anchorX: ax * ratioX, crownY: ay * ratioY, crownOffset: dy * ratioY,
+      });
+      k = fit.scale;
+      dx = fit.center / ratioX;
+    }
   } else {
     k = Math.max(o.outW / sw, o.outH / sh);
     ax = sw / 2;
