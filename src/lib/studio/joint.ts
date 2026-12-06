@@ -90,7 +90,27 @@ export async function removeJointBackground(blob: Blob, remove: (portrait: Blob,
   try {
     const faces = mainFaces(await detectFaces(intact, 2).catch(() => []), 2);
     const regions = jointPortraitRegions(faces, intact.width, intact.height);
-    if (regions.length !== 2) return await remove(blob, 0);
+    if (regions.length !== 2) {
+      // Unknown faces: preserve positions, but matte overlapping halves so MODNet cannot choose just one person.
+      const result = makeCanvas(intact.width, intact.height);
+      const output = context(result);
+      for (let index = 0; index < 2; index++) {
+        const left = Math.round(intact.width * (index === 0 ? 0 : 0.4));
+        const right = Math.round(intact.width * (index === 0 ? 0.6 : 1));
+        const half = makeCanvas(right - left, intact.height);
+        context(half).drawImage(intact, left, 0, half.width, half.height, 0, 0, half.width, half.height);
+        const cut = await createImageBitmap(await remove(await canvasToBlob(half, "image/png"), index));
+        try {
+          output.save();
+          output.beginPath();
+          output.rect(index * intact.width / 2, 0, intact.width / 2, intact.height);
+          output.clip();
+          output.drawImage(cut, left, 0, half.width, half.height);
+          output.restore();
+        } finally { cut.close(); }
+      }
+      return await canvasToBlob(result, "image/png");
+    }
     const portraits: Portrait[] = [];
     try {
       for (const [index, region] of regions.entries()) {

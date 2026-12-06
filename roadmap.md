@@ -1,6 +1,7 @@
 # Roadmap — AI Passport & Stamp Photo Studio
 
-- [ ] Correct joint-photo shoulder alignment for separate/together inputs, preserve both people, and verify fixed-size preview/export without changing single portraits
+- [x] Correct joint-photo shoulder alignment for separate/together inputs, preserve both people, and derive joint-only preview/grid from fixed per-photo size (41 tests passed; browser geometry checked with a controlled mask)
+- [ ] Joint full upload/save/download verification — blocked: test-account session permission declined; original high-resolution portraits unavailable, screenshot samples failed local matting
 
 - [x] Reduce one-sided shoulder gaps automatically with bounded fitting (28 regression tests passed; saved portrait, PDF and PSD checked in the signed-in browser)
 
