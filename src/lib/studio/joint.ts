@@ -1,57 +1,108 @@
-import { detectFaces } from "./face";
+import { detectFaces, mainFaces, type FaceBox } from "./face";
+import { canvasToBlob, makeCanvas } from "./imaging";
+import { jointContainScale, jointPlacement, jointPortraitRegions, type JointPortraitGeometry } from "./joint-geometry";
 
-function toFile(c: HTMLCanvasElement) {
-  return new Promise<File>((r, j) =>
-    c.toBlob((x) => (x ? r(new File([x], `joint_${Date.now()}.jpg`, { type: "image/jpeg" })) : j(new Error("joint failed"))), "image/jpeg", 0.95),
-  );
-}
+type Source = CanvasImageSource & { width: number; height: number };
+interface Portrait { source: Source; face: FaceBox }
+const WIDTH = 1250;
+const HEIGHT = 1000;
 
-/**
- * Builds one joint photo from two separate photos: faces are found, both people are scaled to the same
- * face size and placed side by side at the same height. Falls back to equal-height placement.
- */
-export async function combineJoint(a: File, b: File): Promise<File> {
-  const [ia, ib] = await Promise.all([createImageBitmap(a), createImageBitmap(b)]);
-  const [fa, fb] = await Promise.all([detectFaces(ia).catch(() => []), detectFaces(ib).catch(() => [])]);
-  const c = document.createElement("canvas");
-  const ctx = c.getContext("2d");
+function context(canvas: HTMLCanvasElement) {
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) throw new Error("Canvas unavailable");
   ctx.imageSmoothingQuality = "high";
+  return ctx;
+}
 
-  if (fa[0] && fb[0]) {
-    const A = fa[0];
-    const B = fb[0];
-    // Common face height in the output, never upscaling the smaller face too much.
-    const T = Math.min(Math.max(A.h, B.h), 2400 / 5.6, Math.min(A.h, B.h) * 1.25);
-    const half = 2.8 * T;
-    c.width = Math.round(half * 2);
-    c.height = Math.round(4.6 * T);
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, c.width, c.height);
-    const place = (img: ImageBitmap, f: { x: number; y: number; w: number; h: number }, cx: number, clipX: number) => {
-      const k = T / f.h;
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(clipX, 0, half, c.height);
-      ctx.clip();
-      const dx = cx - (f.x + f.w / 2) * k;
-      const dy = 1.2 * T - f.y * k;
-      ctx.drawImage(img, dx, dy, img.width * k, img.height * k);
-      ctx.restore();
-    };
-    place(ia, A, half * 0.55, 0);
-    place(ib, B, half * 1.45, half);
-    return toFile(c);
+/** Connected torso runs, not loose mask fragments, determine how close shoulders should sit. */
+function geometry({ source, face }: Portrait): JointPortraitGeometry {
+  const ratio = Math.min(1, 512 / Math.max(source.width, source.height));
+  const c = makeCanvas(source.width * ratio, source.height * ratio);
+  const ctx = context(c);
+  ctx.drawImage(source, 0, 0, c.width, c.height);
+  const pixels = ctx.getImageData(0, 0, c.width, c.height).data;
+  const cx = Math.max(0, Math.min(c.width - 1, Math.round((face.x + face.w / 2) * ratio)));
+  const left: number[] = [];
+  const right: number[] = [];
+  for (let y = Math.max(0, Math.round((face.y + face.h * 1.4) * ratio)); y < Math.min(c.height, (face.y + face.h * 2.3) * ratio); y++) {
+    if ((pixels[(y * c.width + cx) * 4 + 3] ?? 0) < 100) continue;
+    let l = cx;
+    let r = cx;
+    while (l > 0 && (pixels[(y * c.width + l - 1) * 4 + 3] ?? 0) > 100) l--;
+    while (r < c.width - 1 && (pixels[(y * c.width + r + 1) * 4 + 3] ?? 0) > 100) r++;
+    left.push((cx - l) / ratio);
+    right.push((r - cx) / ratio);
   }
+  const median = (values: number[]) => values.sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? face.h;
+  return { face, leftShoulder: Math.max(face.w * 0.7, median(left)), rightShoulder: Math.max(face.w * 0.7, median(right)) };
+}
 
-  const h = Math.min(2000, Math.max(ia.height, ib.height));
-  const wa = Math.round((ia.width * h) / ia.height);
-  const wb = Math.round((ib.width * h) / ib.height);
-  c.width = wa + wb;
-  c.height = h;
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, 0, c.width, c.height);
-  ctx.drawImage(ia, 0, 0, wa, h);
-  ctx.drawImage(ib, wa, 0, wb, h);
-  return toFile(c);
+function compose(a: Portrait, b: Portrait, opaque = false): HTMLCanvasElement {
+  const c = makeCanvas(WIDTH, HEIGHT);
+  const ctx = context(c);
+  const placements = opaque
+    ? [{ scale: HEIGHT * 0.27 / a.face.h, center: WIDTH * 0.25, faceTop: HEIGHT * 0.25 }, { scale: HEIGHT * 0.27 / b.face.h, center: WIDTH * 0.75, faceTop: HEIGHT * 0.25 }]
+    : jointPlacement(geometry(a), geometry(b), WIDTH, HEIGHT);
+  if (opaque) {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  }
+  [a, b].forEach((portrait, i) => {
+    const placement = placements[i];
+    if (!placement) return;
+    ctx.save();
+    if (opaque) { ctx.beginPath(); ctx.rect(i * WIDTH / 2, 0, WIDTH / 2, HEIGHT); ctx.clip(); }
+    ctx.drawImage(portrait.source,
+      placement.center - (portrait.face.x + portrait.face.w / 2) * placement.scale,
+      placement.faceTop - portrait.face.y * placement.scale,
+      portrait.source.width * placement.scale, portrait.source.height * placement.scale);
+    ctx.restore();
+  });
+  return c;
+}
+
+/** Initial intact pair, so enhancement still sees both people; final shoulder fitting follows matting. */
+export async function combineJoint(a: File, b: File): Promise<File> {
+  const [ia, ib] = await Promise.all([createImageBitmap(a), createImageBitmap(b)]);
+  try {
+    const [fa, fb] = await Promise.all([detectFaces(ia).catch(() => []), detectFaces(ib).catch(() => [])]);
+    const A = mainFaces(fa, 1)[0];
+    const B = mainFaces(fb, 1)[0];
+    let c: HTMLCanvasElement;
+    if (A && B) c = compose({ source: ia, face: A }, { source: ib, face: B }, true);
+    else {
+      c = makeCanvas(WIDTH, HEIGHT);
+      const ctx = context(c);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      [ia, ib].forEach((img, i) => {
+        const k = jointContainScale(img.width, img.height, WIDTH / 2, HEIGHT);
+        ctx.drawImage(img, i * WIDTH / 2 + (WIDTH / 2 - img.width * k) / 2, (HEIGHT - img.height * k) / 2, img.width * k, img.height * k);
+      });
+    }
+    return new File([await canvasToBlob(c, "image/jpeg", 0.95)], `joint_${Date.now()}.jpg`, { type: "image/jpeg" });
+  } finally { ia.close(); ib.close(); }
+}
+
+/** Matte each person separately: a single-person matting model must not choose just one of a pair. */
+export async function removeJointBackground(blob: Blob, remove: (portrait: Blob, index: number) => Promise<Blob>): Promise<Blob> {
+  const intact = await createImageBitmap(blob);
+  try {
+    const faces = mainFaces(await detectFaces(intact, 2).catch(() => []), 2);
+    const regions = jointPortraitRegions(faces, intact.width, intact.height);
+    if (regions.length !== 2) return await remove(blob, 0);
+    const portraits: Portrait[] = [];
+    try {
+      for (const [index, region] of regions.entries()) {
+        const c = makeCanvas(region.rect.w, region.rect.h);
+        context(c).drawImage(intact, region.rect.x, region.rect.y, region.rect.w, region.rect.h, 0, 0, c.width, c.height);
+        const cut = await createImageBitmap(await remove(await canvasToBlob(c, "image/png"), index));
+        portraits.push({ source: cut, face: { ...region.face, x: region.face.x * cut.width / c.width, y: region.face.y * cut.height / c.height,
+          w: region.face.w * cut.width / c.width, h: region.face.h * cut.height / c.height } });
+      }
+      const [a, b] = portraits;
+      if (!a || !b) throw new Error("Joint portraits unavailable");
+      return await canvasToBlob(compose(a, b), "image/png");
+    } finally { for (const p of portraits) if (p.source instanceof ImageBitmap) p.source.close(); }
+  } finally { intact.close(); }
 }

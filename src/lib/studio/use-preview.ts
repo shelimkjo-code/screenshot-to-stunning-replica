@@ -90,13 +90,21 @@ export function useDonePhotos() {
 /** A4 layout for the finished photos: single photos first, then joint photos at their own size. */
 export function layoutFor(done: PhotoItem[], s: Settings) {
   const ordered = [...done.filter((p) => p.kind !== "joint"), ...done.filter((p) => p.kind === "joint")];
+  const baseSize = done.length && done.every((p) => p.kind === "joint") ? photoSize(done[0], s) : { widthMm: s.widthMm, heightMm: s.heightMm };
   return computeLayout({
-    photoWidthMm: s.widthMm,
-    photoHeightMm: s.heightMm,
+    photoWidthMm: baseSize.widthMm,
+    photoHeightMm: baseSize.heightMm,
     marginMm: s.marginMm,
     gapMm: s.gapMm,
     items: ordered.map((p) => ({ id: p.id, copies: p.copies, ...photoSize(p, s) })),
   });
+}
+
+/** Only sizes actually present, rather than appending the batch's single size to every joint sheet. */
+export function previewSizes(done: PhotoItem[], s: Settings) {
+  const items = done.length ? done : [{ kind: "single" as const }];
+  return items.map((p) => photoSize(p, s)).filter((size, index, all) =>
+    all.findIndex((other) => other.widthMm === size.widthMm && other.heightMm === size.heightMm) === index);
 }
 
 export function donePhotosOf(photos: PhotoItem[]) {

@@ -101,7 +101,7 @@ export function faceScanRegions(width: number, height: number): Rect[] {
 }
 
 /** Finds faces in the original pixels, using overlapping zoomed scans for distant portraits. */
-export async function detectFaces(src: Src): Promise<FaceBox[]> {
+export async function detectFaces(src: Src, expectedFaces = 1): Promise<FaceBox[]> {
   const W = src.width;
   const H = src.height;
   if (W <= 0 || H <= 0) return [];
@@ -111,12 +111,13 @@ export async function detectFaces(src: Src): Promise<FaceBox[]> {
     ["full", 0, 0, W, Math.min(H, W * 1.1)],
     ["short", W * 0.15, 0, W * 0.7, Math.min(H * 0.5, W * 0.7)],
   ];
+  if (expectedFaces === 2) passes.push(["short", 0, 0, W * 0.6, H], ["short", W * 0.4, 0, W * 0.6, H]);
   let found: FaceBox[] = [];
   for (const [kind, sx, sy, sw, sh] of passes) {
     try {
       found = dedupe([...found, ...await run(kind, src, sx, sy, sw, sh)]);
       // A large confident portrait needs no extra scans; tiny faces do.
-      if (found.some((f) => f.w >= W * 0.12 && f.score >= 0.8)) return found;
+      if (found.length >= expectedFaces && found.some((f) => f.w >= W * 0.12 && f.score >= 0.8)) return found;
     } catch (e) {
       console.warn("Face detection pass failed", e);
     }
@@ -138,7 +139,7 @@ export function mainFaces(faces: FaceBox[], max: number): FaceBox[] {
   if (!first) return [];
   const big = first.h;
   return sorted
-    .filter((f) => f.h >= big * 0.55)
+    .filter((f) => max > 1 || f.h >= big * 0.55)
     .slice(0, max)
     .sort((a, b) => a.x - b.x);
 }

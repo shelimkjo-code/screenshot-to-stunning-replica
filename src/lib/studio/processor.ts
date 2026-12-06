@@ -3,6 +3,7 @@ import { chatgptRestore, geminiEnhance, checkEnhancement, removeBackground, star
 import { removeBackgroundLocal } from "./bg-local";
 import { detectFaces, mainFaces, smartCropRect } from "./face";
 import { makeWorkingCopy } from "./imaging";
+import { removeJointBackground } from "./joint";
 import { useStudio, type PhotoItem, type Settings } from "./store";
 
 const BUCKET = "photos";
@@ -140,8 +141,11 @@ async function processPhoto(id: string) {
     const bmp = await createImageBitmap(src);
     let rect = null;
     try {
-      const faces = mainFaces(await detectFaces(bmp), p.kind === "joint" ? 2 : 1);
-      rect = smartCropRect(faces, bmp.width, bmp.height);
+      // Joint portraits are cropped separately after both faces are confirmed; never crop around one face.
+      if (p.kind !== "joint") {
+        const faces = mainFaces(await detectFaces(bmp), 1);
+        rect = smartCropRect(faces, bmp.width, bmp.height);
+      }
     } catch (e) {
       console.warn("Smart crop skipped", e);
     }
@@ -213,6 +217,28 @@ async function processPhoto(id: string) {
     const srcPath = p.paths.enhanced ?? p.paths.work!;
     const srcBlob = p.enhanced ?? p.work!;
     const target = `${base}/cutout.png`;
+    if (p.kind === "joint") {
+      const temporary: string[] = [];
+      try {
+        const cut = await removeJointBackground(srcBlob, async (portrait, index) => {
+          if (engine === "local") return removeBackgroundLocal(portrait);
+          if (!services?.removeBg) throw new StepError("remove.bg is not connected. Choose Built-in AI or add the remove.bg key.");
+          const inputPath = `${base}/joint-${index}.png`;
+          const outputPath = `${base}/joint-${index}-cutout.png`;
+          temporary.push(inputPath, outputPath);
+          await upload(inputPath, portrait, "image/png");
+          const result = await removeBackground({ data: { sourcePath: inputPath, targetPath: outputPath } });
+          if (!result.ok) throw new StepError(result.error);
+          return downloadPath(result.path);
+        });
+        await upload(target, cut, "image/png");
+        const current = get(id);
+        if (!current) return;
+        patch(id, { cutout: cut, bgStatus: "done", bgEngineUsed: engine, paths: { ...current.paths, cutout: target } });
+      } finally {
+        if (temporary.length) await supabase.storage.from(BUCKET).remove(temporary);
+      }
+    } else {
     if (engine === "removebg") {
       if (!services?.removeBg) {
         patch(id, { bgStatus: "failed" });
@@ -235,6 +261,7 @@ async function processPhoto(id: string) {
       }
       await upload(target, cut, "image/png");
       patch(id, { cutout: cut, bgStatus: "done", bgEngineUsed: "local", paths: { ...get(id)!.paths, cutout: target } });
+    }
     }
   }
 

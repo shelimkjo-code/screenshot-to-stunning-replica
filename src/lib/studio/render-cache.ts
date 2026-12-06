@@ -32,11 +32,11 @@ export function prepare(p: PhotoItem): Promise<Prepared> | null {
     const bmp = await loadBitmap(blob);
     const source = rotateSource(bmp, p.edits.rotation);
     let analysis: SubjectAnalysis | null = null;
-    if (p.cutout) {
+    if (p.cutout && p.kind !== "joint") {
       // Detect on the intact portrait: matting can damage the very face needed for framing.
       const intactBlob = p.enhanced ?? p.work;
       const intact = intactBlob ? rotateSource(await loadBitmap(intactBlob), p.edits.rotation) : source;
-      const detected = mainFaces(await detectFaces(intact).catch(() => []), p.kind === "joint" ? 2 : 1);
+      const detected = mainFaces(await detectFaces(intact).catch(() => []), 1);
       const faces = detected.map((f) => ({ ...f, x: f.x * source.width / intact.width, y: f.y * source.height / intact.height,
         w: f.w * source.width / intact.width, h: f.h * source.height / intact.height }));
       // Unknown face geometry must not be guessed from clothing or stray mask fragments.
@@ -69,6 +69,7 @@ export async function renderFinal(p: PhotoItem, s: Settings, dpi = 300): Promise
     mode: s.enhanceMode,
     frame: frameFor(s, p),
     adjust: true,
+    preserveComposition: p.kind === "joint",
   });
 }
 
@@ -104,6 +105,7 @@ export async function renderBefore(p: PhotoItem, s: Settings, dpi = 300): Promis
     frame: frameFor(s, p),
     adjust: false,
     shoulderSource: source,
+    preserveComposition: p.kind === "joint",
   });
 }
 

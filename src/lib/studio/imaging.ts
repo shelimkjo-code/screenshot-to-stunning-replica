@@ -1,5 +1,6 @@
 /** Browser-side image work: framing, adjustments and exact-size rendering. */
 import { fitShoulders } from "./shoulder-fit";
+import { jointContainScale } from "./joint-geometry";
 export type Rotation = 0 | 90 | 180 | 270;
 export type EnhanceMode = "off" | "natural" | "standard" | "hq" | "chatgpt" | "gemini";
 
@@ -224,6 +225,8 @@ export interface RenderOptions {
   adjust: boolean; // false renders the untouched "before" view
   /** Same cut-out for both before and after so comparison framing stays aligned. */
   shoulderSource?: CanvasImageSource & { width: number; height: number };
+  /** Joint compositions are already framed; an uncertain detector must never recrop just one person. */
+  preserveComposition?: boolean;
 }
 
 const shoulderMasks = new WeakMap<object, { pixels: Uint8ClampedArray; width: number; height: number }>();
@@ -272,7 +275,7 @@ export function renderPhoto(o: RenderOptions): HTMLCanvasElement {
       dx = fit.center / ratioX;
     }
   } else {
-    k = Math.max(o.outW / sw, o.outH / sh);
+    k = o.preserveComposition ? jointContainScale(sw, sh, o.outW, o.outH) : Math.max(o.outW / sw, o.outH / sh);
     ax = sw / 2;
     ay = sh / 2;
     dx = o.outW / 2;

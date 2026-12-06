@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight, Info, LayoutGrid, Minus, Plus } from "lucide
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
-import { useDonePhotos, useLayout, usePreviewUrls } from "@/lib/studio/use-preview";
+import { previewSizes, useDonePhotos, useLayout, usePreviewUrls } from "@/lib/studio/use-preview";
 import { useStudio } from "@/lib/studio/store";
 import { A4Sheet } from "./A4Sheet";
 import { Panel, Stat } from "./common";
@@ -28,7 +28,7 @@ export function PreviewPanel() {
   useEffect(() => {
     if (page > Math.max(0, layout.pageCount - 1)) setPage(Math.max(0, layout.pageCount - 1));
   }, [layout.pageCount, page]);
-  const label = `${n(settings.widthMm)}×${n(settings.heightMm)} mm` + (done.some((p) => p.kind === "joint") ? ` + ${n(50)}×${n(40)}` : "");
+  const label = previewSizes(done, settings).map((size) => `${n(size.widthMm)}×${n(size.heightMm)} mm`).join(" + ");
 
   return (
     <Panel title={t("stepPreview")} icon={<LayoutGrid className="size-5" />}>
@@ -59,7 +59,7 @@ export function PreviewPanel() {
             <p className="absolute inset-0 grid place-items-center px-8 text-center text-sm text-muted-foreground">{t("previewEmpty")}</p>
           </div>
         ) : (
-          <A4Sheet page={layout.pages[page] ?? []} urls={urls} zoom={zoom} showLabel label={label} />
+          <A4Sheet page={layout.pages[page] ?? []} urls={urls} zoom={zoom} showLabel={!done.every((p) => p.kind === "joint")} label={label} />
         )}
       </div>
       <div className="mt-4"><PrintNote /></div>
